@@ -1,0 +1,70 @@
+name: Pack and publish
+
+# Packs the branding package on every push and pull request (build artifact).
+# A tag v<version> (e.g. v1.0.0) also publishes it to GitHub Packages with that version.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            base=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' pap-branding.csproj)
+            version="${base}-ci.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "Packing version $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Pack
+        run: dotnet pack pap-branding.csproj -c Release -p:PackageVersion=${{ steps.version.outputs.version }} -o out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pap-branding-${{ steps.version.outputs.version }}
+          path: out/*.nupkg
+          retention-days: 7
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pap-branding-*
+          path: out
+          merge-multiple: true
+
+      - name: Publish to GitHub Packages
+        run: >
+          dotnet nuget push "out/*.nupkg"
+          --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
+          --api-key "${{ secrets.GITHUB_TOKEN }}"
+          --skip-duplicate
