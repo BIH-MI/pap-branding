@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<IsPackable>true</IsPackable>
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<RootNamespace>PAP.Resources</RootNamespace>
+		<!-- only content and targets, no assembly -->
+		<PackageId>pap-branding</PackageId>
+		<!-- sample version: set your own and use the same in the PackageReference of PAPResources/PAPResources.csproj (see README) -->
+		<Version>1.0.0</Version>
+		<Authors>BIH</Authors>
+		<Description>Sample branding package for PAP: overrides the texts of PAPResources at build time. Copy it, change the .resx files and publish it to your own NuGet feed.</Description>
+		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/BIH-MI/pap-branding</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/BIH-MI/pap-branding</RepositoryUrl>
+	</PropertyGroup>
+
+	<!-- pack all RESX into contentFiles/ -->
+	<ItemGroup>
+		<None Include="contentFiles\**\*.*" Pack="true" PackagePath="contentFiles\any\any" />
+		<!-- pack the targets that put the RESX into the consuming PAPResources project -->
+		<None Include="buildTransitive\pap-branding.targets" Pack="true" PackagePath="buildTransitive\" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- marker file nuget-marker\_._ is packed as lib/net8.0/_._ and ref/net8.0/_._ -->
+		<None Include="nuget-marker\_._" Pack="true" PackagePath="lib/net8.0/_._" />
+		<None Include="nuget-marker\_._" Pack="true" PackagePath="ref/net8.0/_._" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<NoWarn>$(NoWarn);NU5128</NoWarn>
+	</PropertyGroup>
+
+</Project>

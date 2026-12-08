@@ -1,0 +1,50 @@
+<Project>
+	<Target Name="BrandingImportedPing"
+			BeforeTargets="Build"
+			Condition="'$(PrivateBranding)'=='true' AND '$(MSBuildProjectName)'=='PAPResources'">
+		<Message Importance="High" Text="[BrandingPkg] Imported (.targets loaded), PrivateBranding=$(PrivateBranding), RootNamespace=$(RootNamespace)" />
+	</Target>
+
+	<Target Name="InjectBrandingResx"
+			BeforeTargets="ResolveReferences;CoreCompile"
+			Condition="'$(PrivateBranding)'=='true' AND '$(MSBuildProjectName)'=='PAPResources'">
+
+		<!-- Find branding-RESX -->
+		<ItemGroup>
+			<_BrandingResx Include="
+        $(MSBuildThisFileDirectory)..\contentFiles\any\any\*.resx;
+        $(MSBuildThisFileDirectory)..\contentFiles\any\any\any\any\*.resx" />
+		</ItemGroup>
+
+		<!-- Extract culture and basename -->
+		<ItemGroup>
+			<_BrandingCulture Include="@(_BrandingResx)">
+				<Culture><![CDATA[$([System.Text.RegularExpressions.Regex]::Match('%(Filename)','\.(?<c>[a-z]{2}(-[A-Z]{2})?)$').Groups['c'].Value)]]></Culture>
+				<BaseName><![CDATA[$([System.Text.RegularExpressions.Regex]::Replace('%(Filename)','\.(?<c>[a-z]{2}(-[A-Z]{2})?)$',''))]]></BaseName>
+				<CultureSuffix Condition="'%(_BrandingCulture.Culture)' != ''">.%(_BrandingCulture.Culture)</CultureSuffix>
+			</_BrandingCulture>
+		</ItemGroup>
+
+		<!-- Remove existing resx -->
+		<ItemGroup>
+			<EmbeddedResource Remove="**\%(_BrandingCulture.BaseName)*.resx" />
+		</ItemGroup>
+
+		<!-- Include branding RESX -->
+		<ItemGroup>
+			<EmbeddedResource Include="@(_BrandingCulture->'%(FullPath)')">
+				<LogicalName>$(RootNamespace).%(_BrandingCulture.BaseName)%(_BrandingCulture.CultureSuffix).resources</LogicalName>
+				<WithCulture Condition="'%(_BrandingCulture.Culture)' != ''">true</WithCulture>
+				<Type>Resx</Type>
+				<Visible>false</Visible>
+				<Link>_Branding (NuGet)\%(_BrandingCulture.BaseName)%(_BrandingCulture.CultureSuffix).resx</Link>
+			</EmbeddedResource>
+		</ItemGroup>
+
+		<!-- Debug -->
+		<Message Importance="High" Text="[BrandingPkg] Overlay active" />
+		<Message Importance="High" Text="[BrandingPkg] Found: @(_BrandingResx->'%(Filename)%(Extension)')" />
+		<Message Importance="High" Text="[BrandingPkg] Removed OSS: **\%(_BrandingCulture.BaseName)*.resx" />
+		<Message Importance="High" Text="[BrandingPkg] LogicalNames: @(EmbeddedResource->'%(Identity) => %(LogicalName) | WithCulture=%(WithCulture)')" />
+	</Target>
+</Project>
